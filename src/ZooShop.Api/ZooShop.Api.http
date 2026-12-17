@@ -1,0 +1,6 @@
+@ZooShop.Api_HostAddress = http://localhost:5171
+
+GET {{ZooShop.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
