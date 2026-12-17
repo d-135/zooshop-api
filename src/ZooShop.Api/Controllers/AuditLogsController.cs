@@ -1,0 +1,30 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using ZooShop.Api.Contracts;
+using ZooShop.Api.Data;
+
+namespace ZooShop.Api.Controllers;
+
+[ApiController]
+[Route("api/audit-logs")]
+public class AuditLogsController(AppDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> GetAll([FromQuery] string? tableName, [FromQuery] string? actionType, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    {
+        var query = db.AuditLogs.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(tableName))
+            query = query.Where(a => a.TableName == tableName);
+        if (!string.IsNullOrWhiteSpace(actionType))
+            query = query.Where(a => a.ActionType == actionType);
+
+        var totalCount = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(a => a.LogId)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(a => new AuditLogResponse(a.LogId, a.TableName, a.ActionType, a.RecordId, a.ActionTime, a.Details))
+            .ToListAsync(ct);
+
+        return Ok(new { items, totalCount, page, pageSize });
+    }
+}
