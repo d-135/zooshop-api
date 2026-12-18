@@ -2,11 +2,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ZooShop.Api.Contracts;
 using ZooShop.Api.Data;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ZooShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Администратор")]
 public class ReportsController(AppDbContext db) : ControllerBase
 {
     // Отчёт 1: Средняя и максимальная цена по категориям (AVG, MAX, COUNT)
@@ -79,6 +81,7 @@ public class ReportsController(AppDbContext db) : ControllerBase
 
     // Отчёт 4: Сводка заявок на поставку по статусам (COUNT, SUM, MAX)
     [HttpGet("supply-summary")]
+    [Authorize(Roles = "Администратор,Кладовщик")]
     public async Task<ActionResult<IEnumerable<SupplySummaryReportItem>>> GetSupplySummary([FromQuery] string? status, CancellationToken ct = default)
     {
         var query = db.OrderRequests.AsNoTracking().AsQueryable();

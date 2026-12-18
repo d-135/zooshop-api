@@ -32,7 +32,7 @@ public class Employee
     [Column("login")]
     public string Login { get; set; } = string.Empty;
 
-    [Required, MaxLength(45)]
+    [Required, MaxLength(255)]
     [Column("password")]
     public string Password { get; set; } = string.Empty;
 
@@ -44,9 +44,13 @@ public class Employee
     [Column("role_name")]
     public string RoleName { get; set; } = "Продавец";
 
+    [Column("is_active")]
+    public bool IsActive { get; set; } = true;
+
     public ICollection<Receipt> Receipts { get; set; } = new List<Receipt>();
     public ICollection<OrderRequest> OrderRequests { get; set; } = new List<OrderRequest>();
 }
+
 
 [Table("products")]
 public class Product
