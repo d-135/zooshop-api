@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ZooShop.Api.Contracts;
@@ -8,7 +10,8 @@ namespace ZooShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class EmployeesController(AppDbContext db) : ControllerBase
+[Authorize(Roles = "Администратор")]
+public class EmployeesController(AppDbContext db, IPasswordHasher<Employee> hasher) : ControllerBase
 {
     private static readonly string[] AllowedRoles = ["Администратор", "Продавец", "Кладовщик"];
 
@@ -48,10 +51,11 @@ public class EmployeesController(AppDbContext db) : ControllerBase
         {
             EmployeeId = await db.GetNextIdAsync("employees", ct),
             Login = req.Login.Trim(),
-            Password = req.Password,
             FullName = req.FullName.Trim(),
-            RoleName = req.RoleName
+            RoleName = req.RoleName,
+            IsActive = true
         };
+        entity.Password = hasher.HashPassword(entity, req.Password);
 
         db.Employees.Add(entity);
         await db.SaveChangesAsync(ct);
@@ -76,7 +80,7 @@ public class EmployeesController(AppDbContext db) : ControllerBase
         entity.FullName = req.FullName.Trim();
         entity.RoleName = req.RoleName;
         if (!string.IsNullOrWhiteSpace(req.Password))
-            entity.Password = req.Password;
+            entity.Password = hasher.HashPassword(entity, req.Password);
 
         await db.SaveChangesAsync(ct);
         return Ok(new EmployeeResponse(entity.EmployeeId, entity.Login, entity.FullName, entity.RoleName));

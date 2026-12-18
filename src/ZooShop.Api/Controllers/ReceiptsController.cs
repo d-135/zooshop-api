@@ -3,11 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using ZooShop.Api.Contracts;
 using ZooShop.Api.Data;
 using ZooShop.Api.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace ZooShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Администратор,Продавец")]
 public class ReceiptsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
@@ -63,7 +66,10 @@ public class ReceiptsController(AppDbContext db) : ControllerBase
         if (req.PaymentMethod != "Карта" && req.PaymentMethod != "Наличные")
             return BadRequest(new { message = "Способ оплаты должен быть 'Карта' или 'Наличные'" });
 
-        var empId = req.EmployeeId ?? 2;
+         var idClaim = User.FindFirstValue("userId") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(idClaim, out var empId))
+            return Unauthorized(new { message = "Не удалось определить пользователя из токена" });
+
         var employee = await db.Employees.FirstOrDefaultAsync(e => e.EmployeeId == empId, ct);
         if (employee is null) return NotFound(new { message = "Сотрудник не найден" });
 

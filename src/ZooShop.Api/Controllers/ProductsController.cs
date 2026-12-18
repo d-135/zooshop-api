@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using ZooShop.Api.Contracts;
 using ZooShop.Api.Data;
 using ZooShop.Api.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ZooShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ProductsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]

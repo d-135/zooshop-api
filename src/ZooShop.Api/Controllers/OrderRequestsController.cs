@@ -3,11 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using ZooShop.Api.Contracts;
 using ZooShop.Api.Data;
 using ZooShop.Api.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace ZooShop.Api.Controllers;
 
 [ApiController]
 [Route("api/order-requests")]
+[Authorize]
 public class OrderRequestsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
@@ -41,7 +44,9 @@ public class OrderRequestsController(AppDbContext db) : ControllerBase
         var product = await db.Products.FirstOrDefaultAsync(p => p.ProductId == req.ProductId, ct);
         if (product is null) return NotFound(new { message = "Товар не найден" });
 
-        var empId = req.EmployeeId ?? 3;
+        var idClaim = User.FindFirstValue("userId") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(idClaim, out var empId)) return Unauthorized();
+
         var employee = await db.Employees.FirstOrDefaultAsync(e => e.EmployeeId == empId, ct);
         if (employee is null) return NotFound(new { message = "Сотрудник не найден" });
 
@@ -63,6 +68,7 @@ public class OrderRequestsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/receive")]
+    [Authorize(Roles = "Администратор,Кладовщик")]
     public async Task<ActionResult<OrderRequestResponse>> Receive(int id, CancellationToken ct)
     {
         var order = await db.OrderRequests.Include(o => o.Product).Include(o => o.Employee).FirstOrDefaultAsync(o => o.OrderId == id, ct);
@@ -79,6 +85,7 @@ public class OrderRequestsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{id:int}/cancel")]
+    [Authorize(Roles = "Администратор,Кладовщик")]
     public async Task<ActionResult<OrderRequestResponse>> Cancel(int id, CancellationToken ct)
     {
         var order = await db.OrderRequests.Include(o => o.Product).Include(o => o.Employee).FirstOrDefaultAsync(o => o.OrderId == id, ct);

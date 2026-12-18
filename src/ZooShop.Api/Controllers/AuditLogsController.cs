@@ -2,11 +2,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ZooShop.Api.Contracts;
 using ZooShop.Api.Data;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ZooShop.Api.Controllers;
 
 [ApiController]
 [Route("api/audit-logs")]
+[Authorize(Roles = "Администратор")]
 public class AuditLogsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
