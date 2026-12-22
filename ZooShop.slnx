@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/ZooShop.Api/ZooShop.Api.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ZooShop.Tests/ZooShop.Tests.csproj" />
+  </Folder>
 </Solution>
