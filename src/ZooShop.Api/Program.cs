@@ -22,7 +22,13 @@ var jwtKey = Environment.GetEnvironmentVariable("JWT_SECRET")
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDbContext>(opt => opt.UseMySQL(cs));
+// builder.Services.AddDbContext<AppDbContext>(opt => opt.UseMySQL(cs));
+
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddDbContext<AppDbContext>(opt => opt.UseMySQL(cs));
+}
+
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<IPasswordHasher<Employee>, PasswordHasher<Employee>>();
 
@@ -74,3 +80,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }
