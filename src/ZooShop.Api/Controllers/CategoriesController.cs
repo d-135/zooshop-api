@@ -1,9 +1,9 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ZooShop.Api.Contracts;
 using ZooShop.Api.Data;
 using ZooShop.Api.Data.Entities;
-using Microsoft.AspNetCore.Authorization;
 
 namespace ZooShop.Api.Controllers;
 
@@ -17,7 +17,7 @@ public class CategoriesController(AppDbContext db) : ControllerBase
     {
         var query = db.Categories.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
-            query = query.Where(c => c.CategoryName.Contains(search));
+            query = query.Where(c => c.CategoryName.Contains(search.Trim()));
 
         var totalCount = await query.CountAsync(ct);
         var items = await query.OrderBy(c => c.CategoryId)
@@ -36,15 +36,18 @@ public class CategoriesController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Администратор")]
     public async Task<ActionResult<CategoryResponse>> Create([FromBody] UpsertCategoryRequest req, CancellationToken ct)
     {
-        if (await db.Categories.AnyAsync(c => c.CategoryName == req.CategoryName, ct))
+        var trimmedName = req.CategoryName.Trim();
+
+        if (await db.Categories.AnyAsync(c => c.CategoryName == trimmedName, ct))
             return Conflict(new { message = "Категория с таким названием уже существует" });
 
         var entity = new Category
         {
             CategoryId = await db.GetNextIdAsync("categories", ct),
-            CategoryName = req.CategoryName.Trim(),
+            CategoryName = trimmedName,
             Description = req.Description?.Trim()
         };
 
@@ -56,15 +59,18 @@ public class CategoriesController(AppDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Администратор")]
     public async Task<ActionResult<CategoryResponse>> Update(int id, [FromBody] UpsertCategoryRequest req, CancellationToken ct)
     {
         var entity = await db.Categories.FirstOrDefaultAsync(c => c.CategoryId == id, ct);
         if (entity is null) return NotFound();
 
-        if (await db.Categories.AnyAsync(c => c.CategoryName == req.CategoryName && c.CategoryId != id, ct))
+        var trimmedName = req.CategoryName.Trim();
+
+        if (await db.Categories.AnyAsync(c => c.CategoryName == trimmedName && c.CategoryId != id, ct))
             return Conflict(new { message = "Категория с таким названием уже существует" });
 
-        entity.CategoryName = req.CategoryName.Trim();
+        entity.CategoryName = trimmedName;
         entity.Description = req.Description?.Trim();
         await db.SaveChangesAsync(ct);
 
@@ -72,6 +78,7 @@ public class CategoriesController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Администратор")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var entity = await db.Categories.FirstOrDefaultAsync(c => c.CategoryId == id, ct);

@@ -123,12 +123,16 @@ public class ReceiptItem
     [Column("quantity")]
     public int Quantity { get; set; }
 
+    [Column("price_at_sale")]
+    public decimal PriceAtSale { get; set; }
+
     [ForeignKey(nameof(ReceiptId))]
     public Receipt? Receipt { get; set; }
 
     [ForeignKey(nameof(ProductId))]
     public Product? Product { get; set; }
 }
+
 
 [Table("transactions")]
 public class Transaction
