@@ -41,9 +41,7 @@ public record ReceiptItemRequest([Range(1, int.MaxValue)] int ProductId, [Range(
 public record CreateReceiptRequest(
     [Required] string PaymentMethod,
     [Range(0.01, 10000000)] decimal AmountPaid,
-    [Required, MinLength(1)] List<ReceiptItemRequest> Items,
-    int? EmployeeId = null
-);
+    [Required, MinLength(1)] List<ReceiptItemRequest> Items);
 
 public record ReceiptItemResponse(int ItemId, int ProductId, string ProductName, int Quantity, decimal Price);
 public record TransactionResponse(int TransactionId, string PaymentMethod, decimal AmountPaid, decimal ChangeGiven);
@@ -56,8 +54,7 @@ public record ReceiptDetailResponse(
 // --- Заявки на поставку ---
 public record CreateOrderRequest(
     [Range(1, int.MaxValue)] int ProductId,
-    [Range(1, int.MaxValue)] int RequestedQuantity,
-    int? EmployeeId = null);
+    [Range(1, int.MaxValue)] int RequestedQuantity);
 
 public record OrderRequestResponse(
     int OrderId, int ProductId, string ProductName,

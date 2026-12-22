@@ -1,10 +1,10 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ZooShop.Api.Contracts;
 using ZooShop.Api.Data;
 using ZooShop.Api.Data.Entities;
-using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
 
 namespace ZooShop.Api.Controllers;
 
@@ -54,7 +54,8 @@ public class ReceiptsController(AppDbContext db) : ControllerBase
 
         if (r is null) return NotFound();
 
-        var items = r.Items.Select(i => new ReceiptItemResponse(i.ItemId, i.ProductId, i.Product!.Name, i.Quantity, i.Product.Price)).ToList();
+        // Берём зафиксированную цену на момент продажи (PriceAtSale), а не текущую цену из каталога
+        var items = r.Items.Select(i => new ReceiptItemResponse(i.ItemId, i.ProductId, i.Product!.Name, i.Quantity, i.PriceAtSale)).ToList();
         var tx = r.Transaction is null ? null : new TransactionResponse(r.Transaction.TransactionId, r.Transaction.PaymentMethod, r.Transaction.AmountPaid, r.Transaction.ChangeGiven);
 
         return Ok(new ReceiptDetailResponse(r.ReceiptId, r.ReceiptNumber, r.EmployeeId, r.Employee!.FullName, r.CreatedAt, r.TotalAmount, items, tx));
@@ -66,12 +67,13 @@ public class ReceiptsController(AppDbContext db) : ControllerBase
         if (req.PaymentMethod != "Карта" && req.PaymentMethod != "Наличные")
             return BadRequest(new { message = "Способ оплаты должен быть 'Карта' или 'Наличные'" });
 
-         var idClaim = User.FindFirstValue("userId") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var idClaim = User.FindFirstValue("userId") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!int.TryParse(idClaim, out var empId))
             return Unauthorized(new { message = "Не удалось определить пользователя из токена" });
 
         var employee = await db.Employees.FirstOrDefaultAsync(e => e.EmployeeId == empId, ct);
-        if (employee is null) return NotFound(new { message = "Сотрудник не найден" });
+        if (employee is null || !employee.IsActive)
+            return Unauthorized(new { message = "Сотрудник не найден или заблокирован" });
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
@@ -97,7 +99,8 @@ public class ReceiptsController(AppDbContext db) : ControllerBase
                 ItemId = nextItemId++,
                 ReceiptId = nextReceiptId,
                 ProductId = product.ProductId,
-                Quantity = line.Quantity
+                Quantity = line.Quantity,
+                PriceAtSale = product.Price
             };
             receiptItems.Add(ri);
             itemDtos.Add(new ReceiptItemResponse(ri.ItemId, product.ProductId, product.Name, line.Quantity, product.Price));
@@ -131,12 +134,11 @@ public class ReceiptsController(AppDbContext db) : ControllerBase
         };
 
         db.Receipts.Add(receipt);
-        await db.SaveChangesAsync(ct);
-
         db.ReceiptItems.AddRange(receiptItems);
         db.Transactions.Add(txEntity);
-        await db.SaveChangesAsync(ct);
 
+        // Единое сохранение всех изменений перед коммитом транзакции
+        await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
         var result = new ReceiptDetailResponse(
