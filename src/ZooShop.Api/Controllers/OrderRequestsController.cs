@@ -67,11 +67,17 @@ public class OrderRequestsController(AppDbContext db) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = entity.OrderId }, dto);
     }
 
-    [HttpPost("{id:int}/receive")]
+     [HttpPost("{id:int}/receive")]
     [Authorize(Roles = "Администратор,Кладовщик")]
     public async Task<ActionResult<OrderRequestResponse>> Receive(int id, CancellationToken ct)
     {
-        var order = await db.OrderRequests.Include(o => o.Product).Include(o => o.Employee).FirstOrDefaultAsync(o => o.OrderId == id, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        var order = await db.OrderRequests
+            .Include(o => o.Product)
+            .Include(o => o.Employee)
+            .FirstOrDefaultAsync(o => o.OrderId == id, ct);
+
         if (order is null) return NotFound();
 
         if (order.Status != "Ожидание поставки")
@@ -79,10 +85,16 @@ public class OrderRequestsController(AppDbContext db) : ControllerBase
 
         order.Status = "Поступил на склад";
         order.Product!.StockQuantity += order.RequestedQuantity;
-        await db.SaveChangesAsync(ct);
 
-        return Ok(new OrderRequestResponse(order.OrderId, order.ProductId, order.Product.Name, order.EmployeeId, order.Employee!.FullName, order.RequestedQuantity, order.CreatedAt, order.Status));
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        return Ok(new OrderRequestResponse(
+            order.OrderId, order.ProductId, order.Product.Name,
+            order.EmployeeId, order.Employee!.FullName,
+            order.RequestedQuantity, order.CreatedAt, order.Status));
     }
+
 
     [HttpPost("{id:int}/cancel")]
     [Authorize(Roles = "Администратор,Кладовщик")]

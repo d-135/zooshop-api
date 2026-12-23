@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using ZooShop.Api.Data;
 using ZooShop.Api.Data.Entities;
+using ZooShop.Api.Middleware;
 using ZooShop.Api.Services;
 
 Env.TraversePath().Load();
@@ -20,14 +21,25 @@ var cs = $"Server={Environment.GetEnvironmentVariable("DB_HOST")};"
 var jwtKey = Environment.GetEnvironmentVariable("JWT_SECRET")
     ?? throw new InvalidOperationException("JWT_SECRET не задан в .env");
 
-var builder = WebApplication.CreateBuilder(args);
+var origins = (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? "http://localhost:5173")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-// builder.Services.AddDbContext<AppDbContext>(opt => opt.UseMySQL(cs));
+var builder = WebApplication.CreateBuilder(args);
 
 if (!builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddDbContext<AppDbContext>(opt => opt.UseMySQL(cs));
 }
+
+// Единый формат ошибок ProblemDetails и глобальный перехватчик исключений
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+// Настройка CORS для фронтенда Vue.js
+builder.Services.AddCors(opt => opt.AddPolicy("Frontend", p =>
+    p.WithOrigins(origins)
+     .AllowAnyHeader()
+     .AllowAnyMethod()));
 
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<IPasswordHasher<Employee>, PasswordHasher<Employee>>();
@@ -70,6 +82,11 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+
+// Обработка ошибок и CORS должны идти до UseAuthentication и MapControllers
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseCors("Frontend");
 
 app.UseSwagger();
 app.UseSwaggerUI();
