@@ -15,6 +15,9 @@ public class ProductsController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] string? search, [FromQuery] int? categoryId, [FromQuery] bool? inStock, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
+        if (page < 1 || pageSize < 1 || pageSize > 100)
+    return BadRequest(new { message = "Параметр page должен быть >= 1, а pageSize — от 1 до 100." });
+
         var query = db.Products.Include(p => p.Category).AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -42,20 +45,22 @@ public class ProductsController(AppDbContext db) : ControllerBase
             : Ok(new ProductResponse(p.ProductId, p.CategoryId, p.Category!.CategoryName, p.Barcode, p.Name, p.Price, p.StockQuantity));
     }
 
-    [HttpPost]
+        [HttpPost]
+    [Authorize(Roles = "Администратор")]
     public async Task<ActionResult<ProductResponse>> Create([FromBody] UpsertProductRequest req, CancellationToken ct)
     {
         var category = await db.Categories.FirstOrDefaultAsync(c => c.CategoryId == req.CategoryId, ct);
         if (category is null) return BadRequest(new { message = "Указанная категория не существует" });
 
-        if (await db.Products.AnyAsync(p => p.Barcode == req.Barcode, ct))
+        var trimmedBarcode = req.Barcode.Trim();
+        if (await db.Products.AnyAsync(p => p.Barcode == trimmedBarcode, ct))
             return Conflict(new { message = "Товар с таким штрих-кодом уже существует" });
 
         var entity = new Product
         {
             ProductId = await db.GetNextIdAsync("products", ct),
             CategoryId = req.CategoryId,
-            Barcode = req.Barcode.Trim(),
+            Barcode = trimmedBarcode,
             Name = req.Name.Trim(),
             Price = req.Price,
             StockQuantity = req.StockQuantity
@@ -69,6 +74,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Администратор")]
     public async Task<ActionResult<ProductResponse>> Update(int id, [FromBody] UpsertProductRequest req, CancellationToken ct)
     {
         var entity = await db.Products.FirstOrDefaultAsync(p => p.ProductId == id, ct);
@@ -77,11 +83,12 @@ public class ProductsController(AppDbContext db) : ControllerBase
         var category = await db.Categories.FirstOrDefaultAsync(c => c.CategoryId == req.CategoryId, ct);
         if (category is null) return BadRequest(new { message = "Указанная категория не существует" });
 
-        if (await db.Products.AnyAsync(p => p.Barcode == req.Barcode && p.ProductId != id, ct))
+        var trimmedBarcode = req.Barcode.Trim();
+        if (await db.Products.AnyAsync(p => p.Barcode == trimmedBarcode && p.ProductId != id, ct))
             return Conflict(new { message = "Товар с таким штрих-кодом уже существует" });
 
         entity.CategoryId = req.CategoryId;
-        entity.Barcode = req.Barcode.Trim();
+        entity.Barcode = trimmedBarcode;
         entity.Name = req.Name.Trim();
         entity.Price = req.Price;
         entity.StockQuantity = req.StockQuantity;
@@ -92,6 +99,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Администратор")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var entity = await db.Products.FirstOrDefaultAsync(p => p.ProductId == id, ct);
@@ -104,4 +112,5 @@ public class ProductsController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
+
 }

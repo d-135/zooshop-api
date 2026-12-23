@@ -16,6 +16,9 @@ public class ReceiptsController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? employeeId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
+        if (page < 1 || pageSize < 1 || pageSize > 100)
+    return BadRequest(new { message = "Параметр page должен быть >= 1, а pageSize — от 1 до 100." });
+
         var query = db.Receipts.Include(r => r.Employee).Include(r => r.Transaction).AsNoTracking().AsQueryable();
 
         if (from.HasValue) query = query.Where(r => r.CreatedAt >= from.Value);

@@ -46,6 +46,10 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         var seller = new Employee { EmployeeId = 2, Login = "seller_test", FullName = "Продавец Тестовый", RoleName = "Продавец", IsActive = true };
         seller.Password = hasher.HashPassword(seller, "seller123");
 
+        var storekeeper = new Employee { EmployeeId = 3, Login = "storekeeper_test", FullName = "Кладовщик Тестовый", RoleName = "Кладовщик", IsActive = true };
+        storekeeper.Password = hasher.HashPassword(storekeeper, "store123");
+        db.Employees.Add(storekeeper);
+
         db.Employees.AddRange(admin, seller);
 
         db.Categories.Add(new Category { CategoryId = 1, CategoryName = "Корма", Description = "Тестовая категория" });

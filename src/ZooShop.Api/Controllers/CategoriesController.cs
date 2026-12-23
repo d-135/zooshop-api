@@ -15,6 +15,9 @@ public class CategoriesController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
+        if (page < 1 || pageSize < 1 || pageSize > 100)
+    return BadRequest(new { message = "Параметр page должен быть >= 1, а pageSize — от 1 до 100." });
+
         var query = db.Categories.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(c => c.CategoryName.Contains(search.Trim()));
