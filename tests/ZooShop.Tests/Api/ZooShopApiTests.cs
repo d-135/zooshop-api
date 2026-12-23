@@ -103,4 +103,48 @@ public class ZooShopApiTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(1500m, report[0].AveragePrice);
         Assert.Equal(2000m, report[0].MaxPrice);
     }
+      // Регрессионный тест для Issue #12: некорректные параметры пагинации -> 400 Bad Request
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(-1, 10)]
+    [InlineData(1, 0)]
+    [InlineData(1, -5)]
+    [InlineData(1, 101)]
+    public async Task GetProducts_InvalidPagination_Returns400BadRequest(int page, int pageSize)
+    {
+        var token = await GetTokenAsync("admin_test", "admin123");
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.GetAsync($"/api/products?page={page}&pageSize={pageSize}");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+    // Регрессионный тест для Issue #11: доступ Кладовщика к supply-summary -> 200 OK
+    [Fact]
+    public async Task GetSupplySummary_WithStorekeeperRole_Returns200Ok()
+    {
+        var token = await GetTokenAsync("storekeeper_test", "store123");
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.GetAsync("/api/reports/supply-summary");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+        // Регрессионный тест для Issue #10: запрет на изменение и удаление товаров для роли Продавец -> 403 Forbidden
+    [Fact]
+    public async Task ModifyOrDeleteProduct_WithSellerRole_Returns403Forbidden()
+    {
+        var token = await GetTokenAsync("seller_test", "seller123");
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var createResp = await _client.PostAsJsonAsync("/api/products", new UpsertProductRequest(1, "4609999999999", "Новый корм", 500m, 5));
+        Assert.Equal(HttpStatusCode.Forbidden, createResp.StatusCode);
+
+        var updateResp = await _client.PutAsJsonAsync("/api/products/1", new UpsertProductRequest(1, "4600000000001", "Корм Эконом", 900m, 10));
+        Assert.Equal(HttpStatusCode.Forbidden, updateResp.StatusCode);
+
+        var deleteResp = await _client.DeleteAsync("/api/products/1");
+        Assert.Equal(HttpStatusCode.Forbidden, deleteResp.StatusCode);
+    }
+
+
+
 }

@@ -16,6 +16,9 @@ public class OrderRequestsController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
+        if (page < 1 || pageSize < 1 || pageSize > 100)
+    return BadRequest(new { message = "Параметр page должен быть >= 1, а pageSize — от 1 до 100." });
+
         var query = db.OrderRequests.Include(o => o.Product).Include(o => o.Employee).AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(status))
             query = query.Where(o => o.Status == status);

@@ -8,11 +8,12 @@ namespace ZooShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Администратор")]
+[Authorize]
 public class ReportsController(AppDbContext db) : ControllerBase
 {
     // Отчёт 1: Средняя и максимальная цена по категориям (AVG, MAX, COUNT)
     [HttpGet("category-prices")]
+    [Authorize(Roles = "Администратор")]
     public async Task<ActionResult<IEnumerable<CategoryPriceReportItem>>> GetCategoryPrices([FromQuery] decimal? minAvgPrice, CancellationToken ct = default)
     {
         var data = await db.Categories.AsNoTracking()
@@ -34,6 +35,7 @@ public class ReportsController(AppDbContext db) : ControllerBase
 
     // Отчёт 2: Выручка и число чеков по продавцам за период (COUNT, SUM)
     [HttpGet("employee-sales")]
+    [Authorize(Roles = "Администратор")]
     public async Task<ActionResult<IEnumerable<EmployeeSalesReportItem>>> GetEmployeeSales([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct = default)
     {
         if (from.HasValue && to.HasValue && from > to)
@@ -58,6 +60,7 @@ public class ReportsController(AppDbContext db) : ControllerBase
 
     // Отчёт 3: Чистая выручка и операции по способам оплаты за период (COUNT, SUM)
     [HttpGet("payment-methods")]
+    [Authorize(Roles = "Администратор")]
     public async Task<ActionResult<IEnumerable<PaymentMethodReportItem>>> GetPaymentMethods([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct = default)
     {
         if (from.HasValue && to.HasValue && from > to)
